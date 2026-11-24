@@ -375,6 +375,9 @@ func (c *Cmd) Dial() error {
 	// Note: cl.Listen returns a TCP listener with network "tcp"
 	// or variants. This lets us use a listen deadline.
 	if c.Ninep {
+		if c.fileServer == nil {
+			c.fileServer = NewCPU9P(c.Root)
+		}
 		l, err := cl.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			// If ipv4 isn't available, try ipv6.  It's not enough
@@ -466,18 +469,9 @@ func (c *Cmd) Start() error {
 		return err
 	}
 
-	// if they did not set an attacher, provide a default one
-	if c.fileServer == nil {
-		c.fileServer = &CPU9P{path: c.Root}
-	}
-
 	if c.SessionIn, err = c.session.StdinPipe(); err != nil {
 		return err
 	}
-	c.closers = append([]func() error{func() error {
-		c.SessionIn.Close()
-		return nil
-	}}, c.closers...)
 
 	if c.SessionOut, err = c.session.StdoutPipe(); err != nil {
 		return err
@@ -529,8 +523,8 @@ func (c *Cmd) Start() error {
 			}
 		}()
 	}
+	verbose("set up copying to c.Stdout")
 	go func() {
-		verbose("set up copying to c.Stdout")
 		if _, err := io.Copy(c.Stdout, c.SessionOut); err != nil && !errors.Is(err, io.EOF) {
 			log.Printf("copying stdout: %v", err)
 		}
@@ -542,12 +536,12 @@ func (c *Cmd) Start() error {
 			c.Stdout.Close()
 		}
 	}()
+	verbose("set up copying to c.Stderr")
 	go func() {
-		verbose("set up copying to c.Stderr")
 		if _, err := io.Copy(c.Stderr, c.SessionErr); err != nil && !errors.Is(err, io.EOF) {
 			log.Printf("copying stderr: %v", err)
 		}
-		if !sameFD(c.Stdout, os.Stderr) {
+		if !sameFD(c.Stderr, os.Stderr) {
 			c.Stderr.Close()
 		}
 	}()
