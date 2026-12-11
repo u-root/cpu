@@ -27,7 +27,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"log"
 	"os"
 	"os/exec"
@@ -35,7 +34,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/moby/sys/mountinfo"
 	"github.com/u-root/cpu/session"
 )
 
@@ -49,19 +47,9 @@ func verbose(f string, a ...interface{}) {
 	v("CPUNS:"+f, a...)
 }
 
+// checkprivate checks that / is a private mount. Since there is no mount
+// propagation on FreeBSD, this is a no-op.
 func checkprivate() error {
-	mnts, err := mountinfo.GetMounts(mountinfo.SingleEntryFilter("/"))
-	if err != nil {
-		return err
-	}
-	if len(mnts) != 1 {
-		return fmt.Errorf("got more than 1 mount for /(%v):%w", mnts, os.ErrInvalid)
-	}
-	entry := mnts[0]
-	isShared := strings.Contains(entry.Optional, "shared:1")
-	if isShared {
-		return fmt.Errorf("/ is not private")
-	}
 	return nil
 }
 
